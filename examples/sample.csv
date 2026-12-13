@@ -1,0 +1,7 @@
+date,type,category,amount,memo,tags
+2026-01-01,income,salary,3000000,월급,정기
+2026-01-05,expense,rent,150000,월세,고정비
+2026-01-15,expense,food,15000,점심,"식사,친구"
+2026-01-14,expense,transport,20000,교통카드,충전
+2026-01-18,expense,food,30000,"장보기, 주말",식사
+2026-02-01,expense,food,8000,아침,식사
