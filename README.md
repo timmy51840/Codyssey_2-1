@@ -1,12 +1,31 @@
-# 나만의 용돈 기입장
+# 나만의 용돈 기입장 — Codyssey_2-1
 
 [![CLI tests](https://github.com/timmy51840/Codyssey_2-1/actions/workflows/test.yml/badge.svg)](https://github.com/timmy51840/Codyssey_2-1/actions/workflows/test.yml)
 
-Codyssey 2-1 · Python과 Git 심화
+Codyssey AI/SW 기초 「Python과 Git 심화」 미션 수행 기록입니다. 터미널에서 수입과 지출을 기록하고, 한 달 동안 어디에 얼마를 썼는지 확인하는 프로그램을 만들었습니다. Python 3.10 이상의 표준 라이브러리만 사용하며 장부는 내 컴퓨터에 저장됩니다.
 
-터미널에서 수입과 지출을 기록하고, 한 달 동안 어디에 얼마를 썼는지 확인하는 프로그램입니다. **Python 3.10 이상**의 표준 라이브러리만 사용합니다. 장부는 로컬 폴더에 저장되며 인터넷 연결이나 패키지 설치가 필요 없습니다.
+[공개 저장소](https://github.com/timmy51840/Codyssey_2-1) · [예제 거래 6건](examples/sample.csv) · [테스트 코드](tests/)
 
-## 시작하기
+**장부에 돈이 남아 있는데 예산 초과 경고가 뜰 수 있을까요?** 예제에서 1월 수입은 300만 원, 지출은 21만 5천 원입니다. 잔액은 278만 5천 원이지만, 지출 예산을 20만 원으로 정했다면 이미 1만 5천 원을 초과했습니다. 같은 거래를 두고 예산만 바꾸며 결과를 비교해 봅니다.
+
+## 목차
+
+1. [실행 환경과 실행 방법](#1-실행-환경과-실행-방법)
+2. [수행 항목 체크리스트](#2-수행-항목-체크리스트)
+3. [저장소 구조와 파일 형식](#3-저장소-구조와-파일-형식) · [CSV 스키마](#32-csv-스키마)
+4. [수행 기록과 실행 결과](#4-수행-기록과-실행-결과)
+   - [추가](#41-거래-추가) · [목록과 검색](#42-목록과-조건-검색) · [수정과 삭제](#43-거래-수정과-삭제) · [예산과 월별 요약](#44-예산과-월별-요약)
+   - [카테고리](#45-카테고리-관리) · [CSV 교환](#46-csv-내보내기와-가져오기) · [반복 내역](#47-반복-내역) · [백업 복원](#48-백업과-복원)
+5. [개념 정리 (과제 목표)](#5-개념-정리-과제-목표)
+   - [5.1 영구 저장과 CRUD](#51-파일-기반-영구-저장과-crud) · [5.2 계층별 책임](#52-클래스와-모듈의-책임) · [5.3 제너레이터](#53-yield와-스트리밍)
+   - [5.4 데코레이터](#54-데코레이터와-공통-예외-처리) · [5.5 타입 힌트](#55-타입-힌트와-입출력-계약)
+6. [오류 재현과 트러블슈팅](#6-오류-재현과-트러블슈팅)
+7. [검증 결과와 Git 작업 기록](#7-검증-결과와-git-작업-기록)
+8. [직접 설명해 보기](#8-직접-설명해-보기)
+
+## 1. 실행 환경과 실행 방법
+
+### 저장소 받기
 
 ```sh
 git clone https://github.com/timmy51840/Codyssey_2-1.git
@@ -15,11 +34,14 @@ python --version
 python -m budget_app --help
 ```
 
-저장소 최상위 폴더에서 실행하세요. 환경에 따라 `python` 대신 `python3` 또는 Windows의 `py -3`을 사용할 수 있습니다. 모든 명령과 하위 명령은 `--help`를 지원합니다.
+- `budget_app` 폴더와 `README.md`가 나란히 보이는 위치에서 실행합니다. Windows에서 `python` 명령을 찾지 못하면 `py -3`, 다른 환경에서는 `python3`을 사용할 수 있습니다. 먼저 버전이 3.10 이상인지 확인합니다.
+- 내려받은 뒤에는 인터넷 연결이나 `pip install` 없이 사용할 수 있습니다. 입력과 출력은 터미널에서 처리합니다.
+- 문서에서는 옵션 이름을 `--`로 통일했습니다. [옵션을 등록하는 코드](budget_app/cli.py#L14-L26)는 미션 본문의 `-limit`과 실행 예시의 `--limit`을 모두 처리합니다.
+- 모든 명령과 하위 명령에서 `--help`를 지원합니다. 예를 들어 `python -m budget_app budget set --help`는 월 예산을 등록하는 데 필요한 옵션만 보여 줍니다.
 
-### 예제 장부로 월별 보고서 확인하기
+### 예제 장부로 첫 보고서 만들기
 
-아래 명령은 [예제 거래 6건](examples/sample.csv)을 실사용 장부와 분리된 `./demo`에 넣습니다. 빈 폴더에서 **처음 한 번만** 가져오세요. 같은 파일을 다시 가져오면 새 ID로 다시 등록됩니다.
+**빈 `demo` 폴더에서 한 번만** 아래 명령을 실행합니다. 폴더가 없으면 프로그램이 만듭니다. 같은 CSV를 다시 가져오면 새 ID를 부여해 거래를 추가하므로 합계도 다시 늘어납니다.
 
 ```sh
 python -m budget_app --data-dir demo import --from examples/sample.csv
@@ -27,6 +49,8 @@ python -m budget_app --data-dir demo list --limit 3
 python -m budget_app --data-dir demo budget set --month 2026-01 --amount 500000
 python -m budget_app --data-dir demo summary --month 2026-01 --top 3
 ```
+
+처음에 `[가져오기 완료] 6건 (imported=6, skipped=0)`이 나오고, 마지막 명령은 다음과 같이 출력됩니다.
 
 ```text
 [2026-01 월별 요약]
@@ -42,18 +66,141 @@ python -m budget_app --data-dir demo summary --month 2026-01 --top 3
 3) transport            20,000원
 ```
 
-1월 거래 5건만 합산합니다. 나머지 한 건은 2월 지출입니다. **잔액**은 수입에서 지출을 뺀 금액이고, **남은 예산**은 설정한 예산에서 지출을 뺀 금액입니다. 예산을 200000원으로 낮추고 같은 월을 다시 조회하면 사용률 107.5%와 초과액 15,000원이 나옵니다.
+**한 줄 읽는 법** — `python -m budget_app --data-dir demo summary --month 2026-01 --top 3`을 다음처럼 나눠 볼 수 있습니다.
 
-## 내 장부 사용하기
+| 부분 | 뜻 |
+|---|---|
+| `python -m budget_app` | Python이 패키지의 [`__main__.py`](budget_app/__main__.py)를 시작점으로 실행합니다. |
+| `--data-dir demo` | 현재 작업 폴더 아래의 `demo`를 장부로 선택합니다. 생략하면 `./data`를 씁니다. |
+| `summary` | 거래를 월별로 합산하는 명령입니다. |
+| `--month 2026-01` | 거래일이 2026년 1월에 속하는 내역만 고릅니다. |
+| `--top 3` | 합계가 큰 지출 카테고리를 최대 세 개까지 출력합니다. |
 
-아래부터는 기본 장부 `./data`를 사용합니다. 예제 장부에서 계속 연습할 때는 각 명령에 `--data-dir demo`를 붙이세요. 첫 실행 시 폴더와 파일이 생깁니다.
+하나의 명령이 끝나면 프로그램이 종료됩니다. 위 네 줄은 각각 별개의 실행입니다. 첫 번째 실행에서 등록한 내역을 네 번째 실행에서도 볼 수 있는 이유가 [파일 기반 영구 저장](#51-파일-기반-영구-저장과-crud)입니다.
 
-### 거래 추가
+### 내 장부와 실습 장부 구분하기
 
-`add`는 대화형입니다. 빈 장부에서 처음 등록하는 예입니다.
+실제로 사용할 때는 `python -m budget_app add`로 입력하고 `python -m budget_app list`로 확인하면 됩니다. 아래 실습은 예산 변경이나 삭제를 따라 해도 기본 장부를 건드리지 않도록 폴더를 구분했습니다. 이미 같은 이름의 폴더에 거래가 있다면 새 폴더 이름을 쓰세요.
+
+| 폴더 | 어떤 실습에서 쓰나 | 시작 상태 |
+|---|---|---|
+| `data` | 별도 옵션 없이 사용하는 기본 장부 | 개인 장부 |
+| `demo` | 1월 예산, 조건 검색, CSV 내보내기 | [첫 보고서](#예제-장부로-첫-보고서-만들기)의 6건 |
+| `practice` | 한 건 추가 → 수정 → 백업 → 삭제 | 빈 장부 |
+| `monthly` | 월말 반복 거래 생성 | 빈 장부 |
+| `exchanged`, `restored` | 각각 CSV 가져오기와 ZIP 복원 | 비어 있는 별도 폴더 |
+
+## 2. 수행 항목 체크리스트
+
+### 필수 기능
+
+| 작업 | 입력과 결과 | 구현 위치 |
+|---|---|---|
+| 거래 추가 | `add`에서 여섯 항목을 차례로 묻고 생성한 ID를 표시 | [prompt_add](budget_app/cli.py#L102-L115) |
+| 거래 목록 | `list --limit 3`으로 최신 3건만 출력. 기본값 10건 | [execute](budget_app/cli.py#L134-L145) · [표 출력](budget_app/display.py#L39-L53) |
+| 거래 검색 | 날짜 범위, 유형, 카테고리, 메모, 태그를 조합해 최신순 출력 | [search](budget_app/service.py#L93-L116) |
+| 월별 요약 | 수입, 지출, 잔액, 지출 상위 N개와 데이터 없음 표시 | [summary](budget_app/service.py#L118-L126) · [print_summary](budget_app/display.py#L55-L78) |
+| 월 예산 | `budget set`으로 등록·변경, `budget show`로 조회. 월 요약에서 사용률과 초과액 확인 | [예산 처리](budget_app/cli.py#L154-L165) |
+| 카테고리 | `category add/list/remove` 제공. 사용 중인 항목 삭제 방지 | [change_category](budget_app/service.py#L25-L41) |
+| 수정 | `update --id`와 바꿀 항목을 **옵션 방식**으로 지정. 날짜 변경 시 재정렬 | [update](budget_app/service.py#L81-L87) |
+| 삭제 | `delete --id`로 한 건 삭제. 없는 ID와 중복 ID 안내 | [find와 delete](budget_app/service.py#L70-L91) |
+| 가져오기와 내보내기 | UTF-8 CSV 헤더 및 행 검사, 월 또는 기간별 출력, 처리 건수 표시 | [csv_io.py](budget_app/csv_io.py) |
+| 영구 저장과 문서 | 저장 폴더 변경, 최초 파일 생성, 실행 예시, CSV 스키마 | [Repository](budget_app/storage.py#L97-L116) · [파일 형식](#3-저장소-구조와-파일-형식) |
+
+### 구현 조건과 보너스
+
+| 구분 | 구현 내용 | 확인 방법 |
+|---|---|---|
+| 필수 | `dataclass` 거래 모델, 타입 힌트, CLI·서비스·저장소 분리 | [클래스와 모듈](#52-클래스와-모듈의-책임) |
+| 필수 | `yield`로 거래를 한 건씩 전달 | [스트리밍 실습](#53-yield와-스트리밍) |
+| 필수 | 예외 처리 데코레이터, 원인·힌트 표시, 성공 0과 오류 1 구분 | [공통 오류 처리](#54-데코레이터와-공통-예외-처리) |
+| 보너스 1 | 실행 시각을 이름에 넣어 ZIP 백업 생성 | [삭제한 거래를 새 장부에서 복원](#48-백업과-복원) |
+| 보너스 2 | 등록한 반복 규칙을 지정한 월에 적용해 거래 생성 | [31일이 없는 달과 재실행](#47-반복-내역) |
+| 보너스 3 | 한글 폭을 계산해 표 정렬, 긴 내용은 다음 줄에 표시 | [실제 목록](#42-목록과-조건-검색) |
+| 보너스 4 | 임시 파일에 쓴 뒤 `os.replace`로 원본 교체 | [저장 실패 재현](#62-저장-도중에-실패하면) |
+
+**보충**으로 장부 동시 실행 방지, CSV가 클 때의 분할 정렬, 같은 달의 반복 거래 중복 방지, 운영체제 두 종류에서의 자동 검사를 추가했습니다.
+
+## 3. 저장소 구조와 파일 형식
 
 ```text
-$ python -m budget_app add
+Codyssey_2-1/
+├── budget_app/
+│   ├── __init__.py      패키지 설명
+│   ├── __main__.py      시작점, 예외 처리, 종료 코드
+│   ├── cli.py           명령어 해석과 대화형 입력
+│   ├── models.py        거래, 반복 규칙, 월별 집계, 값 검사
+│   ├── service.py       거래 처리, 조건 검색, 집계, 반복 내역 생성
+│   ├── storage.py       JSONL 읽기와 쓰기, 잠금, 백업
+│   ├── csv_io.py        CSV 형식 검사와 변환
+│   ├── ordering.py      새 거래 묶음 정렬과 기존 장부 병합
+│   └── display.py       한글 표와 월별 보고서 출력
+├── examples/sample.csv  실습용 거래 6건
+├── tests/               명령 실행, 출력, 파일 안전성 검사
+├── .github/workflows/   Windows와 Linux 검사 설정
+└── README.md
+```
+
+### 3.1 JSONL 저장 파일
+
+JSON은 객체나 배열을 글자로 표현하는 형식입니다. JSONL(JSON Lines)은 **한 줄에 완전한 JSON 값 하나**를 기록합니다. 이 장부에서는 각 줄이 객체 하나입니다. 예를 들어 하나의 거래에는 문자열인 메모와 배열인 태그를 함께 담을 수 있습니다.
+
+| 파일 | 한 줄에 담기는 정보 | 예시 |
+|---|---|---|
+| `transactions.jsonl` | 거래 ID, 날짜, 유형, 분류, 금액, 메모, 태그, 반복 생성 표시 | 아래 거래 예시 |
+| `categories.jsonl` | 등록한 카테고리 하나 | `{"name": "food"}` |
+| `budgets.jsonl` | 한 달의 예산 | `{"month": "2026-01", "amount": 500000}` |
+| `recurring.jsonl` | 반복 규칙 ID, 매월 일자, 유형, 분류, 금액, 메모와 태그 | 매월 31일 월세 150,000원 |
+| `sequence.jsonl` | 마지막으로 발급한 거래 번호 | `{"last_id": 1}` |
+
+[거래 추가 실습](#41-거래-추가) 직후 `practice/transactions.jsonl`에서 읽은 한 줄입니다.
+
+```json
+{"id": "TX-000001", "date": "2026-01-15", "type": "expense", "category": "food", "amount": 15000, "memo": "점심", "tags": ["식사", "친구"], "occurrence": ""}
+```
+
+- `id`는 거래를 찾아 수정하거나 삭제할 때 쓰는 고유 번호입니다. 목록의 첫째 줄이라는 뜻이 아닙니다. 순서가 바뀌어도 같은 거래의 ID는 유지됩니다.
+- `amount`에는 양수만 저장하고 수입과 지출의 구분은 `type`으로 합니다. 지출 15,000원을 `-15000`으로 입력하면 거절합니다.
+- `tags`는 태그가 없을 때 빈 배열 `[]`입니다. `occurrence`는 일반 거래에서는 빈 문자열이고 반복 거래에서는 규칙 ID와 대상 월을 함께 기록합니다.
+- `sequence.jsonl`을 별도로 두어 마지막 거래를 지워도 같은 ID를 재사용하지 않습니다. [last_number](budget_app/storage.py#L146-L156)는 거래 파일에서 찾은 최대 번호와 저장된 마지막 번호 중 큰 값을 사용합니다.
+
+파일은 명령을 처음 실행할 때 자동으로 만듭니다. 도움말만 열면 장부를 만들지 않습니다. 카테고리 파일이 비어 있으면 `food`, `transport`, `rent`, `salary`, `etc` 다섯 가지를 채웁니다.
+
+### 3.2 CSV 스키마
+
+외부에서 편집한 거래를 주고받을 때는 첫 줄에 열 이름이 있는 **UTF-8 CSV**를 씁니다. 프로그램이 내보내는 열 순서는 다음과 같습니다.
+
+| 열 | 필수 | 입력 형식 | 예 |
+|---|---|---|---|
+| `date` | 예 | 실제 달력에 존재하는 `YYYY-MM-DD` | `2026-01-15` |
+| `type` | 예 | `income` 또는 `expense` | `expense` |
+| `category` | 예 | 해당 장부에 등록한 카테고리 | `food` |
+| `amount` | 예 | 쉼표와 부호 없이 원 단위 양의 정수, 1~15자리 | `15000` |
+| `memo` | 아니요 | 문자열 | `점심` |
+| `tags` | 아니요 | 태그를 쉼표로 구분한 문자열 | `"식사,친구"` |
+
+```csv
+date,type,category,amount,memo,tags
+2026-01-15,expense,food,15000,"점심, 커피","식사,친구"
+```
+
+한 줄에 쉼표가 여러 개 있습니다. 단순히 모든 쉼표에서 문자열을 자르면 메모 속 ‘커피’까지 별도 열이 됩니다. [csv.DictReader](budget_app/csv_io.py#L13-L33)가 따옴표를 고려해 메모와 태그를 각각 한 칸으로 읽습니다. 그 다음 [parse_tags](budget_app/models.py#L52-L54)가 태그 칸만 나눠 양끝 공백, 빈 태그, 중복을 정리합니다.
+
+가져올 때 UTF-8 BOM과 선택 열 생략을 허용합니다. 필수 열이 없거나 헤더가 중복되거나 모르는 열이 있으면 중단합니다. 등록되지 않은 카테고리를 쓰려면 해당 장부에 먼저 추가합니다. CSV에는 원래 ID와 예산, 반복 규칙이 들어가지 않으므로 전체 장부를 복구하려면 [ZIP 백업](#48-백업과-복원)을 사용합니다.
+
+## 4. 수행 기록과 실행 결과
+
+1장의 `demo`에는 6건이 들어 있습니다. 거래를 고치고 지우는 연습은 비어 있는 `practice`에서 시작합니다. 명령만 있는 블록은 터미널에 입력하고, 결과 블록은 실행 후 대조합니다.
+
+### 4.1 거래 추가
+
+```sh
+python -m budget_app --data-dir practice add
+```
+
+`add`는 대화형입니다. 입력한 값과 프로그램의 출력을 함께 적었습니다.
+
+```text
 날짜 (YYYY-MM-DD): 2026-01-15
 유형 (income/expense): expense
 등록된 카테고리  food, transport, rent, salary, etc
@@ -64,130 +211,745 @@ $ python -m budget_app add
 [저장 완료] id=TX-000001
 ```
 
-날짜는 실제 달력에 있는 날짜로, 금액은 쉼표 없이 원 단위 양의 정수로 입력합니다. 수입은 `income`, 지출은 `expense`입니다. 메모와 태그는 Enter로 건너뛸 수 있습니다. 잘못 입력하면 원인과 힌트를 출력하고 저장하지 않습니다.
+`input()`으로 받은 `"15000"`은 문자열입니다. [positive](budget_app/models.py#L34-L38)가 양의 정수로 쓸 수 있는지 검사하고 `int`로 변환합니다. 메모와 태그는 입력하지 않고 Enter를 눌러도 됩니다. 날짜나 금액에 문제가 있으면 그 실행을 종료하고 이유를 알려 줍니다.
 
-### 조회와 검색
-
-```sh
-python -m budget_app list --limit 10
-python -m budget_app search --from 2026-01-01 --to 2026-01-31 --type expense
-python -m budget_app search --category food --q 점심 --tag 친구
-```
-
-- 거래일이 최신인 순서로 표시합니다. 날짜가 같으면 ID 번호가 큰 거래부터 표시합니다. `list`의 기본 건수는 10건입니다.
-- `search`는 지정한 조건을 모두 만족하는 거래를 표시합니다. 시작일과 종료일을 포함하며 한쪽만 지정할 수도 있습니다. `--q`는 대소문자를 구분하지 않는 메모 부분 검색, `--tag`는 태그 하나의 정확한 일치입니다.
-- 긴 메모나 태그는 표 바로 아래에 전체 내용을 표시합니다. 한글과 영문이 섞인 표는 고정폭 글꼴과 80칸 이상 너비에서 읽기 좋습니다.
-
-### 수정과 삭제
-
-`update`는 **옵션 방식**입니다. `list`로 ID를 확인하고 바꿀 값만 지정합니다. 거래일을 바꾸면 새 날짜에 맞춰 위치가 바뀝니다. 삭제는 즉시 반영되므로 필요한 경우 먼저 백업하세요.
+### 4.2 목록과 조건 검색
 
 ```sh
-python -m budget_app update --id TX-000001 --amount 12000 --memo "점심 할인" --tags 식사,친구
-python -m budget_app update --id TX-000001 --date 2026-01-16 --type expense --category food
-python -m budget_app backup
-python -m budget_app delete --id TX-000001
+python -m budget_app --data-dir demo list --limit 3
 ```
 
-### 월 예산과 카테고리
+```text
+ID          날짜        유형     카테고리        금액(원)  메모        태그
+----------  ----------  -------  ----------  ------------  ----------  --------
+TX-000006   2026-02-01  expense  food               8,000  아침        식사
+TX-000005   2026-01-18  expense  food              30,000  ...         식사
+    메모  장보기, 주말
+TX-000003   2026-01-15  expense  food              15,000  점심        ...
+    태그  식사,친구
+```
+
+두 번째 거래 다음에 `TX-000004` 대신 `TX-000003`이 보입니다. 4번 거래의 날짜는 1월 14일이고 3번은 1월 15일이기 때문입니다. **거래일 내림차순**으로 읽고 날짜가 같을 때만 ID의 숫자가 큰 거래부터 읽습니다.
+
+표의 `...`는 긴 내용이 있다는 표시입니다. 원래 값은 해당 거래 바로 아래에 이어서 나옵니다. [표 출력 코드](budget_app/display.py#L12-L53)는 터미널의 한글 표시 폭을 고려해 간격을 맞춥니다. 고정폭 글꼴과 너비 80칸 이상에서 확인하기 편합니다.
+
+**문제** — 1월에 친구와 점심을 먹은 지출 한 건만 찾으려면 어떤 조건을 줘야 할까요?
 
 ```sh
-python -m budget_app budget set --month 2026-01 --amount 500000
-python -m budget_app budget show --month 2026-01
-python -m budget_app summary --month 2026-01 --top 3
-python -m budget_app category list
-python -m budget_app category add --name 교재비
-python -m budget_app category remove --name 교재비
+python -m budget_app --data-dir demo search --from 2026-01-01 --to 2026-01-31 --type expense --category food --q 점심 --tag 친구
 ```
 
-같은 달의 예산을 다시 설정하면 새 금액으로 바뀝니다. 사용률은 지출 ÷ 예산 × 100이며, 초과 여부는 반올림 전 원 단위로 판단합니다. 거래가 없는 달에는 ‘데이터 없음’을 표시합니다. 카테고리별 지출은 합계가 큰 순서로 기본 3개를 보여 주며, 동률이면 이름순입니다.
+```text
+ID          날짜        유형     카테고리        금액(원)  메모        태그
+----------  ----------  -------  ----------  ------------  ----------  --------
+TX-000003   2026-01-15  expense  food              15,000  점심        ...
+    태그  식사,친구
+```
 
-카테고리 이름을 생략하면 직접 묻습니다. 빈 카테고리 파일에는 기본 5개를 채웁니다. 거래나 반복 규칙에서 사용 중인 카테고리와 마지막 카테고리는 삭제할 수 없습니다.
+| 조건 | 어떤 거래를 남기는가 | 예제에서 남은 건수 |
+|---|---|---:|
+| 전체 | 1월과 2월의 모든 거래 | 6 |
+| `--from 2026-01-01 --to 2026-01-31` | 양쪽 날짜를 포함한 1월 거래 | 5 |
+| `--type expense` | 수입을 제외한 지출 | 4 |
+| `--category food` | 월세와 교통비를 뺀 식비 | 2 |
+| `--q 점심 --tag 친구` | 메모에 ‘점심’이 있고 ‘친구’ 태그가 있는 거래 | 1 |
 
-### CSV 가져오기와 내보내기
+표는 조건을 하나씩 더했을 때의 결과입니다. 실제 검색은 각 거래를 한 번 읽으면서 조건을 모두 만족하는지 확인합니다. `--q`는 대소문자를 구분하지 않는 메모 부분 검색이고 `--tag`는 태그 하나의 정확한 일치입니다. 예를 들어 `--q 점`은 ‘점심’을 찾지만 `--tag 친`은 ‘친구’와 일치하지 않습니다. 검색은 시작일과 종료일 중 하나만 지정해도 됩니다.
+
+### 4.3 거래 수정과 삭제
+
+**수정은 옵션 방식**입니다. 4.1에서 등록한 점심값이 실제로는 할인 후 12,000원이었다고 가정합니다. 출력받은 ID가 다르면 아래 ID를 바꾸세요.
 
 ```sh
-python -m budget_app import --from examples/sample.csv
-python -m budget_app export --out january.csv --month 2026-01
-python -m budget_app export --out week.csv --from 2026-01-12 --to 2026-01-18
+python -m budget_app --data-dir practice update --id TX-000001 --amount 12000 --memo "점심 할인"
+python -m budget_app --data-dir practice list
 ```
 
-**UTF-8, 헤더 포함** 형식입니다. 가져올 때는 UTF-8 BOM도 허용합니다. 내보내려면 월 하나 또는 시작일·종료일 한 쌍을 지정하세요. 기존 출력 파일은 성공 시 교체되며, 결과가 없으면 헤더만 저장합니다.
+```text
+[수정 완료] id=TX-000001
+ID          날짜        유형     카테고리        금액(원)  메모        태그
+----------  ----------  -------  ----------  ------------  ----------  --------
+TX-000001   2026-01-15  expense  food              12,000  점심 할인   ...
+    태그  식사,친구
+```
 
-| 열 | 필수 | 형식 |
-|---|---|---|
-| `date` | 예 | `YYYY-MM-DD` |
-| `type` | 예 | `income` 또는 `expense` |
-| `category` | 예 | 장부에 등록된 이름 |
-| `amount` | 예 | 1~15자리 양의 정수, 원 단위 |
-| `memo` | 아니요 | 문자열 |
-| `tags` | 아니요 | 쉼표로 구분한 태그 |
+금액과 메모만 바뀌었고 ID, 날짜, 유형, 카테고리, 태그는 남았습니다. `--date`, `--type`, `--category`, `--amount`, `--memo`, `--tags` 중 필요한 것만 지정합니다. 날짜를 바꾸면 그 날짜에 맞는 새 위치로 이동합니다.
+
+**삭제는 즉시 반영됩니다.** 아래 명령은 방금 만든 연습 장부에서만 실행합니다. 먼저 수정한 거래가 들어 있는 상태로 백업합니다.
+
+```sh
+python -m budget_app --data-dir practice backup
+python -m budget_app --data-dir practice delete --id TX-000001
+python -m budget_app --data-dir practice list
+```
+
+```text
+[백업 완료] practice\backups\budget-20261214-033040-669200.zip
+[삭제 완료] id=TX-000001
+표시할 거래가 없습니다.
+```
+
+백업 경로와 파일명은 운영체제와 실행 시각에 따라 달라집니다. 방금 만든 ZIP은 [4.8 복원 실습](#48-백업과-복원)에서 사용합니다.
+
+### 4.4 예산과 월별 요약
+
+`demo`의 1월 지출을 [원본 CSV](examples/sample.csv)와 대조했습니다.
+
+| 계산할 값 | 계산식 | 결과 |
+|---|---|---:|
+| 지출 중 식비 | 점심 15,000 + 장보기 30,000 | 45,000원 |
+| 총지출 | 월세 150,000 + 식비 45,000 + 교통 20,000 | 215,000원 |
+| 잔액 | 월급 3,000,000 − 총지출 215,000 | 2,785,000원 |
+| 남은 예산 | 예산 500,000 − 총지출 215,000 | 285,000원 |
+| 예산 사용률 | 215,000 ÷ 500,000 × 100 | 43.0% |
+
+2월 1일 아침 식비 8,000원은 1월 합계에서 빠집니다. `--top 3`은 지출을 카테고리별로 더한 뒤 금액이 큰 순서로 세 항목을 보여 줍니다. 같은 금액이면 이름순입니다.
+
+이제 1월 예산을 조회하고 같은 달의 예산만 바꿉니다.
+
+```sh
+python -m budget_app --data-dir demo budget show --month 2026-01
+python -m budget_app --data-dir demo budget set --month 2026-01 --amount 200000
+python -m budget_app --data-dir demo summary --month 2026-01 --top 1
+```
+
+```text
+2026-01 예산 500,000원
+[저장 완료] 2026-01 예산 200,000원
+[2026-01 월별 요약]
+총수입        3,000,000원
+총지출          215,000원
+잔액          2,785,000원
+예산            200,000원  (사용률 107.5%)
+[초과 경고] 예산을 15,000원 초과했습니다.
+
+카테고리별 지출 TOP 1
+1) rent                150,000원
+```
+
+예산을 바꿔도 수입과 거래는 그대로라 잔액은 유지됩니다. `--top 1`은 순위표에 표시할 항목 수만 바꿉니다. 총지출 계산에는 1월 지출 네 건 모두 들어갑니다.
+
+**경계 확인** — 지출이 예산과 같으면 경고가 없습니다. 예산 3,000원에 지출 3,001원이라면 실제 사용률은 약 100.033%라서 소수점 한 자리로 표시할 때 100.0%가 됩니다. [계산 코드](budget_app/display.py#L63-L71)는 원 단위 차이를 비교하므로 이 경우에도 1원 초과를 알립니다.
+
+### 4.5 카테고리 관리
+
+```sh
+python -m budget_app --data-dir demo category list
+python -m budget_app --data-dir demo category add --name 교재비
+python -m budget_app --data-dir demo category remove --name 교재비
+```
+
+```text
+- food
+- transport
+- rent
+- salary
+- etc
+[추가 완료] category=교재비
+[삭제 완료] category=교재비
+```
+
+`--name`을 생략하면 터미널에서 직접 이름을 묻습니다. ‘교재비’는 어떤 내역에서도 사용하지 않아 삭제할 수 있습니다. `food`는 기존 거래가 참조하므로 삭제할 수 없습니다. 반복 규칙에서 쓰는 카테고리와 마지막 카테고리 한 개도 삭제를 막습니다.
+
+### 4.6 CSV 내보내기와 가져오기
+
+[3.2의 스키마](#32-csv-스키마)로 거래를 교환합니다. `export`는 **월 하나** 또는 **시작일과 종료일 한 쌍**을 받습니다. 출력 경로는 현재 작업 폴더 기준입니다. 같은 이름의 CSV가 이미 있다면 성공 시 교체되므로 예제 파일명과 겹치는지 먼저 확인하세요.
+
+```sh
+python -m budget_app --data-dir demo export --out january.csv --month 2026-01
+python -m budget_app --data-dir demo export --out week.csv --from 2026-01-12 --to 2026-01-18
+python -m budget_app --data-dir exchanged import --from january.csv
+```
+
+```text
+[내보내기 완료] january.csv (5건)
+[내보내기 완료] week.csv (3건)
+[가져오기 완료] 5건 (imported=5, skipped=0)
+```
+
+`week.csv`에는 아래 세 건이 들어 있습니다. 마지막 날인 1월 18일도 포함됩니다.
 
 ```csv
 date,type,category,amount,memo,tags
-2026-01-15,expense,food,15000,"점심, 커피","식사,친구"
+2026-01-18,expense,food,30000,"장보기, 주말",식사
+2026-01-15,expense,food,15000,점심,"식사,친구"
+2026-01-14,expense,transport,20000,교통카드,충전
 ```
 
-가져올 때 선택 열은 생략할 수 있습니다. 모르는 열, 중복 헤더, 잘못된 값이 있으면 전체 등록을 취소합니다. 내보낸 CSV는 거래 교환용입니다. ID와 반복 생성 기록, 카테고리 설정, 예산까지 복원하려면 ZIP 백업을 사용하세요.
+**결과가 없는 기간**을 내보내면 헤더만 남고 건수는 0건입니다. 반대로 파일을 가져올 때 한 줄이라도 검증에 실패하면 그 파일의 거래를 하나도 추가하지 않습니다. [실패 재현](#61-잘못된-csv를-가져오면)에서 확인할 수 있습니다.
 
-### 반복 거래
+### 4.7 반복 내역
+
+매월 31일에 월세를 기록하는 규칙을 만들고 2026년 2월에 두 번 적용합니다.
 
 ```sh
-python -m budget_app recurring add --day 31 --type expense --category rent --amount 150000 --memo 월세
-python -m budget_app recurring list
-python -m budget_app recurring run --month 2026-02
+python -m budget_app --data-dir monthly recurring add --day 31 --type expense --category rent --amount 150000 --memo 월세
+python -m budget_app --data-dir monthly recurring list
+python -m budget_app --data-dir monthly recurring run --month 2026-02
+python -m budget_app --data-dir monthly recurring run --month 2026-02
+python -m budget_app --data-dir monthly list
 ```
 
-`run`을 실행하면 지정한 월의 거래를 규칙별로 생성합니다. 짧은 달에는 마지막 날을 사용합니다. 같은 규칙과 월로 만든 거래가 남아 있으면 중복 생성하지 않습니다. 날짜를 수정해도 생성 기록은 유지됩니다. 생성한 거래를 삭제하고 그 달을 다시 실행하면 새로 생성됩니다.
+```text
+[반복 규칙 저장] id=R-9f2c8c4462ae
+R-9f2c8c4462ae  매월 31일  expense  rent  150,000원  '월세'
+[2026-02] 반복 거래 1건 생성
+[2026-02] 반복 거래 0건 생성
+ID          날짜        유형     카테고리        금액(원)  메모        태그
+----------  ----------  -------  ----------  ------------  ----------  --------
+TX-000001   2026-02-28  expense  rent             150,000  월세
+```
 
-규칙 삭제는 `python -m budget_app recurring remove --id R-0123456789ab`처럼 실행합니다. 예시 ID를 `recurring list`에 나타난 실제 ID로 바꾸세요. 과거 거래는 유지됩니다.
+[run_rules](budget_app/service.py#L157-L175)는 규칙의 일자와 해당 월의 마지막 날 중 더 작은 값을 씁니다. 2026년 2월은 28일, 윤년인 2024년 2월은 29일을 사용합니다.
 
-## 파일 저장과 복원
+`recurring add`는 규칙을 저장합니다. 지정한 월의 실제 거래를 만드는 시점은 사용자가 `recurring run --month …`을 실행했을 때입니다. 백그라운드에서 매달 프로그램이 저절로 실행되지는 않습니다.
 
-저장 위치는 현재 작업 폴더 기준 `./data`입니다. `--data-dir "내 장부"`처럼 다른 폴더를 지정할 수 있습니다. 각 JSONL 파일에는 한 줄에 JSON 객체 한 개를 UTF-8로 기록합니다.
+- 처음 실행하면 `규칙 ID/대상 월`을 생성한 거래의 `occurrence`에 남깁니다. 같은 표시가 있으면 다시 만들지 않습니다.
+- 생성한 거래 날짜를 다른 달로 옮겨도 표시는 유지됩니다. 거래 자체를 지우고 원래 달을 다시 실행하면 새 거래가 생깁니다.
+- `python -m budget_app --data-dir monthly recurring remove --id R-9f2c8c4462ae`처럼 규칙을 지우면 이미 만든 거래는 남습니다. 규칙 ID는 실행마다 달라지므로 `recurring list`에 나온 값을 사용합니다.
 
-| 파일 | 저장 정보 |
-|---|---|
-| `transactions.jsonl` | 거래 ID, 날짜, 유형, 카테고리, 금액, 메모, 태그 배열, 반복 생성 표시 |
-| `categories.jsonl` | 카테고리 이름 |
-| `budgets.jsonl` | 연월과 예산 금액 |
-| `recurring.jsonl` | 반복 규칙 ID, 매월 적용할 일자와 거래 내용 |
-| `sequence.jsonl` | 삭제한 번호의 재사용을 막기 위한 마지막 발급 번호 |
+### 4.8 백업과 복원
 
-`python -m budget_app backup`을 실행하면 장부 폴더 안에 `backups/budget-YYYYMMDD-HHMMSS-ffffff.zip`이 생깁니다. 복원할 때는 다음 순서로 진행하세요.
+[4.3](#43-거래-수정과-삭제)에서 만든 ZIP으로 수정한 점심값을 복원합니다.
 
-1. ZIP 안의 JSONL 파일 5개를 모두 새 폴더 `restored`에 풉니다.
-2. `python -m budget_app --data-dir restored list`로 거래를 확인하고 `summary`로 월 합계를 비교합니다.
-3. 확인한 폴더를 `--data-dir restored`로 계속 사용합니다. 여러 시점의 파일을 섞거나 JSONL을 직접 편집하면 정렬과 거래 번호가 어긋날 수 있습니다.
+1. `practice/backups` 안의 `budget-YYYYMMDD-HHMMSS-ffffff.zip`을 엽니다. 파일명 끝 여섯 자리는 초보다 작은 시간 단위인 마이크로초입니다.
+2. ZIP의 JSONL 다섯 개를 **비어 있는 새 폴더** `restored`에 풉니다. `restored/transactions.jsonl`처럼 파일이 바로 아래에 있는지 확인합니다.
+3. 아래 두 명령으로 거래를 삭제한 장부와 복원한 장부를 비교합니다.
 
-기본 장부, JSONL, ZIP, 내보낸 CSV는 Git 추적에서 제외합니다. 장부와 백업은 평문이므로 개인 저장 공간에 두세요.
+```sh
+python -m budget_app --data-dir practice list
+python -m budget_app --data-dir restored list
+```
 
-## 코드로 살펴보는 과제 목표
+```text
+표시할 거래가 없습니다.
+ID          날짜        유형     카테고리        금액(원)  메모        태그
+----------  ----------  -------  ----------  ------------  ----------  --------
+TX-000001   2026-01-15  expense  food              12,000  점심 할인   ...
+    태그  식사,친구
+```
 
-| 역할 | 담당 코드 | 예시 |
+수정 후 백업했으므로 15,000원에서 바뀐 **12,000원**이 돌아왔습니다. 실제로 복원할 때도 원래 폴더를 보존하고 새 폴더의 거래와 예산을 대조한 다음 `--data-dir`로 사용할 폴더를 선택합니다.
+
+장부와 백업은 암호화하지 않은 파일입니다. [.gitignore](.gitignore)에 기본 장부, JSONL, ZIP, 내보낸 CSV를 등록하고 실습용 `examples/*.csv`만 예외로 뒀습니다. 개인 거래 파일을 예제 폴더에 넣지 마세요. 다른 디스크에도 ZIP을 복사해 두면 저장 장치 고장에 대비할 수 있습니다.
+
+## 5. 개념 정리 (과제 목표)
+
+### 5.1 파일 기반 영구 저장과 CRUD
+
+**명령 한 줄이 끝나면 Python도 종료됩니다. 다음 명령은 어떻게 앞에서 등록한 거래를 알까요?**
+
+실행 중에는 거래를 `Transaction` 객체로 다룹니다. 프로그램이 종료되면 그 객체를 담고 있던 메모리는 사라집니다. 그래서 저장할 때는 필요한 값을 파일에 쓰고, 다음 명령에서 그 파일을 읽어 다시 객체로 만듭니다. 이렇게 실행이 끝난 뒤에도 데이터를 남기는 것을 **영구 저장**이라고 합니다.
+
+```text
+터미널에서 입력한 "15000"
+  → positive()가 검사한 정수 15000
+  → Transaction 객체의 amount
+  → asdict()가 만든 딕셔너리
+  → json.dumps()가 만든 JSON 한 줄
+  → transactions.jsonl에 저장
+
+다음 실행에서 list 요청
+  → 한 줄 읽기
+  → json.loads()로 딕셔너리 복원
+  → Transaction 객체 생성과 검증
+  → print_transactions()가 15,000으로 표시
+```
+
+위 과정에서 `"15000"`은 키보드로 입력한 문자열, `15000`은 합산할 수 있는 정수, `15,000`은 사람이 읽기 좋게 꾸민 출력입니다. 금액을 계산하는 코드와 쉼표를 붙이는 코드를 분리한 이유입니다.
+
+#### CRUD를 점심 한 건으로 따라가기
+
+CRUD는 데이터의 생성(Create), 조회(Read), 수정(Update), 삭제(Delete)를 묶어 부르는 말입니다.
+
+| 동작 | 이 프로그램의 명령 | 원본 파일에 일어나는 일 |
 |---|---|---|
-| 모델 | [models.py](budget_app/models.py) | `Transaction`이 날짜, 유형, 금액, 태그 형식을 검증합니다. |
-| 저장소 | [storage.py](budget_app/storage.py) | JSONL을 읽고 임시 파일을 사용해 원본을 교체합니다. |
-| 서비스 | [service.py](budget_app/service.py) | 거래를 검색하고 카테고리별 지출을 집계합니다. |
-| 명령과 출력 | [cli.py](budget_app/cli.py) · [display.py](budget_app/display.py) | 사용자 입력과 인자를 받아 표나 안내 문구로 출력합니다. |
-| 파일 교환 | [csv_io.py](budget_app/csv_io.py) · [ordering.py](budget_app/ordering.py) | CSV를 검사하고 새 거래를 정렬해 기존 장부에 합칩니다. |
+| Create | `add` | 새 ID를 만들고 거래일 순서에 맞춰 새 거래를 합칩니다. |
+| Read | `list`, `search` | 필요한 거래를 읽어 출력합니다. 거래 내용은 그대로 둡니다. |
+| Update | `update --id TX-000001 --amount 12000` | 기존 객체의 금액만 바꾼 새 객체를 만들고 기존 거래를 대체합니다. |
+| Delete | `delete --id TX-000001` | 해당 ID를 뺀 나머지 거래로 파일을 다시 만듭니다. |
 
-**제너레이터를 쓰는 이유**
+[수정 함수](budget_app/service.py#L81-L87)의 핵심 네 줄입니다.
 
-`list --limit 3`을 실행하면 `Repository.transactions()`가 거래를 한 건씩 내보내고 `islice`가 3건에서 요청을 멈춥니다. 정렬된 상태로 저장하므로 조회할 때 전체 거래를 메모리에 담지 않습니다. 검색도 `yield`로 일치한 건을 바로 전달합니다. 월 요약은 카테고리별 합계만 누적합니다.
+```python
+changed = replace(self.find(tx_id), **changes)
+self.require_category(changed.category)
+others = (tx for tx in self.repo.transactions() if tx.id != tx_id)
+self.repo.save_transactions(newest(others, [changed]))
+```
 
-**저장 중 문제가 생기면**
+- `find`는 ID에 맞는 거래를 찾습니다. 없거나 둘 이상이면 작업을 중단합니다.
+- `changes`가 `{"amount": 12000}`이라면 `**changes`는 함수에 `amount=12000`으로 전달됩니다. `dataclasses.replace`가 바꿀 필드만 지정해 새 거래 객체를 만듭니다.
+- `others`는 같은 ID의 옛 버전을 건너뜁니다. 이렇게 해야 수정 전 15,000원과 수정 후 12,000원이 둘 다 합산되지 않습니다.
+- `newest`는 정렬된 나머지 거래와 새 객체 한 건을 합칩니다. 날짜까지 수정하면 같은 ID가 새 날짜에 맞는 위치로 이동합니다.
 
-쓰기 작업은 기존 거래를 순회해 같은 폴더의 임시 파일에 새 장부를 만들고, 쓰기와 동기화에 성공하면 `os.replace`로 교체합니다. 큰 CSV는 1,024건씩 나눠 정렬한 뒤 임시 파일끼리 병합합니다. 장부 폴더의 `.budget.lock`은 명령 실행 중 동시 변경을 막습니다. 원자적 교체의 단위는 파일 하나입니다. 번호를 먼저 기록한 직후 저장이 중단되면 번호 사이에 빈칸이 생길 수 있습니다.
+#### 검색한 거래는 어떻게 월별 합계가 되나
 
-**데코레이터와 타입 힌트**
+[summary](budget_app/service.py#L118-L126)에서 실제로 계산하는 부분입니다.
 
-[`@handle_errors`](budget_app/__main__.py)가 명령 실행을 감싸 공통 오류를 원인과 힌트로 출력합니다. 정상 종료 코드는 0, 오류는 1입니다. `search(...) -> Iterator[Transaction]`은 거래를 한 건씩 반환하고 `summary(month: str) -> Summary`는 월 문자열을 받아 하나의 집계 객체를 반환합니다. 타입 힌트는 입출력 형태를 설명하고, 잘못된 날짜나 음수 금액은 실행 중 검증 함수가 거릅니다.
+```python
+income = 0
+expenses: Counter[str] = Counter()
+for tx in self.search(month=month):
+    if tx.type == "income":
+        income += tx.amount
+    else:
+        expenses[tx.category] += tx.amount
+```
 
-## 검사
+`Counter`는 키가 아직 없으면 개수를 0으로 읽을 수 있는 딕셔너리입니다. 여기서는 거래 횟수 대신 **지출한 금액**을 더합니다. 1월 거래를 최신순으로 읽으면 다음처럼 누적됩니다.
+
+| 읽은 거래 | 누적 수입 | 누적 식비 | 누적 교통비 | 누적 월세 |
+|---|---:|---:|---:|---:|
+| 1월 18일 장보기 | 0 | 30,000 | 0 | 0 |
+| 1월 15일 점심 | 0 | 45,000 | 0 | 0 |
+| 1월 14일 교통카드 | 0 | 45,000 | 20,000 | 0 |
+| 1월 5일 월세 | 0 | 45,000 | 20,000 | 150,000 |
+| 1월 1일 월급 | 3,000,000 | 45,000 | 20,000 | 150,000 |
+
+마지막 줄에서 세 지출 열을 더하면 215,000원입니다. 프로그램은 이 집계와 저장된 월 예산을 `Summary` 객체 하나로 반환합니다. 지출 순위와 사용률은 [출력 단계](budget_app/display.py#L55-L78)에서 계산합니다.
+
+#### 왜 저장에는 JSONL, 교환에는 CSV를 썼나
+
+이전 [콘솔 퀴즈](https://github.com/timmy51840/Codyssey_E_1-2)의 `state.json`은 문제와 점수 같은 여러 값을 한 문서에 묶어 읽는 방식입니다. 이번에는 거래가 계속 늘어나는 상황을 고려했습니다.
+
+| 형식 | 읽는 단위와 특징 | 이 과제의 선택 |
+|---|---|---|
+| 하나의 JSON 배열 | 표준 `json.load`로 읽으면 배열 전체가 메모리에 생깁니다. | 거래를 몇 건만 보더라도 전체를 읽는 비용이 있습니다. |
+| JSONL | 줄마다 독립된 거래 객체이므로 한 줄씩 해석할 수 있습니다. 태그 목록도 그대로 표현할 수 있습니다. | 거래와 설정을 보존하는 기본 파일입니다. |
+| CSV | 행과 열로 되어 있어 표 계산 프로그램과 교환하기 쉽습니다. 금액 변환과 태그 분리가 필요합니다. | 가져오기와 내보내기에서 사용합니다. |
+
+한 줄씩 읽을 수 있어도 특정 줄의 길이가 바뀌면 뒤쪽 데이터가 밀립니다. 그래서 거래 수정과 삭제는 파일을 순서대로 다시 씁니다. 읽기에서 절약한 메모리와 쓰기에 필요한 작업량은 따로 생각해야 합니다.
+
+### 5.2 클래스와 모듈의 책임
+
+**‘금액에 쉼표를 붙여 주세요’와 ‘없는 카테고리로는 저장하지 마세요’는 어느 파일에서 처리할까요?**
+
+먼저 세 단어를 구분하면 코드를 읽기 쉬워집니다. **모듈**은 관련 코드를 모은 파이썬 파일입니다. **클래스**는 객체가 어떤 값과 동작을 가질지 정의합니다. **객체**는 그 정의를 이용해 실제 값으로 만든 한 사례입니다. 예를 들어 `models.py`는 모듈, `Transaction`은 클래스, ‘1월 15일 식비 15,000원’은 이 클래스로 표현한 거래 한 건입니다.
+
+| 계층 | 받은 질문 | 담당 파일과 함수 |
+|---|---|---|
+| CLI | 사용자가 무슨 명령을 입력했는가? | [build_parser와 prompt_add](budget_app/cli.py#L46-L115), [execute](budget_app/cli.py#L134-L181) |
+| 모델 | 거래 한 건이 어떤 필드를 가지고 어떤 값이 유효한가? | [models.py](budget_app/models.py#L70-L117)의 `Transaction`, `Rule`, `Summary` |
+| 서비스 | 해당 장부에서 이 작업을 해도 되는가? 어떤 금액을 합쳐야 하는가? | [service.py](budget_app/service.py#L17-L43)의 `BudgetService` |
+| 저장소 | 어느 파일에서 어떻게 읽고 안전하게 바꿀 것인가? | [storage.py](budget_app/storage.py#L97-L156)의 `Repository` |
+| 출력 | 같은 숫자를 표에서 어떻게 읽기 좋게 보여 줄 것인가? | [display.py](budget_app/display.py#L24-L78)의 `print_transactions`, `print_summary` |
+
+첫 질문의 쉼표는 출력 단계에서 `f"{row.amount:,}"`로 붙입니다. 두 번째 질문은 서비스에서 `require_category`가 저장소의 등록 목록을 조회해 처리합니다. `food`라는 이름 자체는 유효해도 특정 장부에는 없을 수 있기 때문입니다.
+
+#### 객체 두 개가 협력하는 방식
+
+다음은 [실행 진입부](budget_app/cli.py#L184-L188)를 풀어 쓴 예입니다. 여기서 `directory`는 선택한 장부 폴더이고 `args`는 해석된 명령입니다.
+
+```python
+with locked(directory):
+    repo = Repository(directory)
+    service = BudgetService(repo)
+    execute(service, args)
+```
+
+`Repository(directory)`는 자기 장부의 경로들을 기억합니다. `BudgetService(repo)`는 생성자 `__init__`에서 전달받은 저장소를 `self.repo`에 보관합니다. 여기서 `self`는 지금 이 메서드를 실행하는 객체 자신을 뜻합니다. 실습과 테스트에서는 다른 폴더를 가진 저장소를 넘길 수 있어 같은 로직으로 개인 장부를 건드리지 않고 검사할 수 있습니다.
+
+#### dataclass와 frozen을 선택한 이유
+
+[거래 모델](budget_app/models.py#L70-L91)의 필드 선언을 발췌했습니다.
+
+```python
+@dataclass(frozen=True)
+class Transaction:
+    id: str
+    date: str
+    type: str
+    category: str
+    amount: int
+    memo: str = ""
+    tags: tuple[str, ...] = ()
+    occurrence: str = ""
+```
+
+`@dataclass`가 이 필드로 초기화 메서드 등을 만들어 줍니다. `__post_init__`은 그 직후 날짜, 유형, 금액과 태그 등을 검사합니다. `frozen=True`를 쓰면 생성한 뒤 `tx.amount = 0`처럼 필드에 직접 대입할 때 `FrozenInstanceError`가 발생합니다. 수정할 때는 앞에서 본 `replace`를 사용해 새 값도 생성 시 검사를 거치도록 했습니다.
+
+#### 요구사항이 바뀌면 어디를 고칠까
+
+| 변경 요청 | 먼저 볼 코드 | 함께 확인할 것 |
+|---|---|---|
+| 조회 기본 건수를 10건에서 20건으로 | `cli.py`의 `--limit` 기본값 | 도움말, 기본 건수 예시, 명시한 `--limit 3`이 계속 우선하는지 |
+| 메모도 완전히 일치할 때만 검색 | `BudgetService.search`의 `query.casefold()` 비교 | ‘점’과 ‘점심’의 결과, 대소문자 처리, 부분 검색 테스트 |
+| 표에서 금액 열을 넓히기 | `display.py`의 `_WIDTHS` | 한글 정렬, 열의 전체 폭, 긴 값의 이어 쓰기 |
+| 거래에 결제수단 추가 | `Transaction`과 입력·수정 단계 | 예전 JSONL 기본값, CSV 열과 헤더, 반복 규칙, 출력 및 왕복 검사 |
+
+### 5.3 yield와 스트리밍
+
+**거래가 2만 5천 건인데 세 건만 보고 싶다면 몇 건을 읽어야 할까요?**
+
+이 장부는 거래일과 ID가 큰 순서로 저장됩니다. 따라서 `list --limit 3`은 맨 앞 세 거래를 읽고 멈출 수 있습니다. 정렬되지 않은 파일이라면 첫 세 줄로 최신 세 건을 알 수 없으므로, 이 동작은 **저장 순서와 읽는 방법**이 함께 보장합니다.
+
+제너레이터는 값을 요청할 때마다 다음 값을 하나씩 만들어 주는 객체입니다. 아래 예시는 Python 대화형 환경에서 파일 없이 실행할 수 있습니다.
+
+```python
+def amounts():
+    for value in (8000, 30000, 15000):
+        print("읽음", value)
+        yield value
+
+rows = amounts()
+print("준비 완료")
+print("첫 번째", next(rows))
+print("두 번째", next(rows))
+```
+
+```text
+준비 완료
+읽음 8000
+첫 번째 8000
+읽음 30000
+두 번째 30000
+```
+
+`rows = amounts()`에서 반복문은 아직 실행되지 않습니다. 첫 `next`에서 8,000을 내보내고 `yield` 위치에 멈춥니다. 두 번째 `next`에서 앞서 멈췄던 위치부터 이어갑니다. 세 번째 값을 요청하지 않아 15,000은 출력되지 않습니다. 일반 함수의 `return`은 값을 돌려주고 그 호출을 끝냅니다.
+
+#### 실제 파일에서 목록 한 줄이 출력되기까지
+
+```text
+print_transactions가 다음 거래를 요청
+  → islice가 요청 건수에 도달했는지 확인
+    → Repository.transactions가 다음 거래를 요청
+      → read_rows가 파일 한 줄을 읽어 JSON 해석
+    ← 거래 객체와 정렬 순서 검사
+  ← 한 건 전달
+터미널에 한 줄 출력한 뒤 필요한 경우 다음 거래 요청
+```
+
+- [read_rows](budget_app/storage.py#L59-L74)는 `for line_no, line in enumerate(stream, 1)`로 줄 번호와 내용을 함께 읽고 `yield decode(data)`로 한 건을 넘깁니다. 손상된 줄을 발견하면 파일명과 줄 번호를 알려 줍니다.
+- [transactions](budget_app/storage.py#L117-L123)는 직전 거래의 정렬 기준만 기억해 순서를 검사합니다. [표 출력](budget_app/display.py#L39-L53)은 먼저 도착한 거래부터 표시합니다.
+- [list 명령](budget_app/cli.py#L134-L141)의 `islice(repo.transactions(), args.limit)`가 지정한 수에서 요청을 멈춥니다. `list(repo.transactions())[:3]`처럼 먼저 배열을 완성하고 자르면 이 이점이 사라집니다.
+- [search](budget_app/service.py#L93-L116)는 통과한 거래만 `yield`합니다. 예를 들어 맨 마지막 줄에 ‘점심’이 있을 수도 있으므로 결과를 끝까지 출력할 때는 장부 전체를 순회합니다.
+
+**실험으로 확인한 차이** — 정상 거래 한 건 뒤에 깨진 JSON 한 줄을 붙인 임시 장부에서 `list --limit 1`은 첫 거래를 출력했습니다. 같은 장부의 거래를 삭제하려 하자 두 번째 줄에서 오류를 발견해 중단했습니다. 일부를 성공적으로 읽었다는 사실만으로 전체 파일의 무결성을 판단할 수는 없습니다. [재현 테스트](tests/test_safety.py#L59-L70)
+
+#### 큰 CSV의 순서를 맞추는 방법
+
+기존 장부는 정렬되어 있지만 새 CSV에는 날짜가 섞여 있을 수 있습니다. 무조건 파일 맨 앞에 붙이면 오늘 입력한 지난달 거래가 최신 거래보다 먼저 나오게 됩니다.
+
+[ordered_batch](budget_app/ordering.py#L22-L52)는 한 번에 최대 1,024건을 읽어 묶음별로 정렬합니다. 작은 입력은 메모리 안에서 처리하고 큰 입력은 정렬한 묶음을 임시 파일에 씁니다. 이미 정렬된 두 묶음의 맨 앞 거래를 비교해 더 최신인 쪽부터 꺼내면 하나의 정렬된 흐름으로 합칠 수 있습니다.
+
+```text
+기존 거래      1월 18일 → 1월 14일 → 1월 1일
+추가할 거래    1월 15일 → 1월  5일
+병합 결과      1월 18일 → 1월 15일 → 1월 14일 → 1월 5일 → 1월 1일
+```
+
+[`heapq.merge`를 호출하는 newest](budget_app/ordering.py#L17-L19)가 이 병합을 맡습니다. 임시 파일에 여러 차례 읽고 쓰는 비용이 들지만 전체 CSV의 거래 객체를 한꺼번에 들고 있을 필요가 없습니다.
+
+### 5.4 데코레이터와 공통 예외 처리
+
+**날짜를 틀렸을 때와 파일을 열 수 없을 때, 서로 다른 명령에서 어떻게 같은 모양의 안내가 나올까요?**
+
+데코레이터는 함수를 받아 앞뒤에 동작을 더한 함수를 돌려줄 수 있습니다. 이 프로그램에서는 모든 명령이 시작되는 [main](budget_app/__main__.py#L36-L42)에 `@handle_errors`를 붙였습니다.
+
+```python
+@handle_errors
+def main() -> None:
+    run()
+```
+
+의미를 풀어 쓰면 아래 코드와 같습니다. 두 코드는 같은 동작을 두 가지 문법으로 표현한 것입니다.
+
+```python
+def main() -> None:
+    run()
+
+main = handle_errors(main)
+```
+
+괄호에 `main()`을 넣지 않고 함수 자체인 `main`을 전달하는 점이 중요합니다. [handle_errors](budget_app/__main__.py#L12-L33) 안에는 원래 명령을 기억하는 `wrapped`라는 함수가 있습니다. 데코레이터는 그 함수를 반환합니다. 이후 `main()`이 호출되면 실제로 실행되는 순서는 다음과 같습니다.
+
+```text
+sys.exit(main())
+  → wrapped()
+    → try 안에서 원래 main() 실행
+      → run()이 명령을 해석하고 서비스 호출
+    ├─ 정상 완료 → 0 반환
+    └─ 예외 발생 → 종류별로 원인과 힌트 선택 → stderr에 출력 → 1 반환
+  → 운영체제가 종료 코드를 받음
+```
+
+`@wraps(command)`는 감싼 함수에 원래 함수의 이름과 설명 같은 정보를 남겨 줍니다. 예를 들어 오류 처리 동작을 더해도 함수의 이름을 조사하면 `main`을 확인할 수 있습니다.
+
+#### 예외는 어디에서 발생하고 누가 설명하나
+
+| 위치 | 맡은 일 | 사례 |
+|---|---|---|
+| [모델](budget_app/models.py#L8-L38) | 값의 규칙에 맞지 않으면 원인과 해결 힌트를 담은 `BudgetError` 발생 | 달력에 없는 2월 29일 |
+| [서비스](budget_app/service.py#L25-L41) | 현재 장부와 비교해야 아는 문제를 판단 | 거래가 사용 중인 카테고리 삭제 요청 |
+| [CSV 처리](budget_app/csv_io.py#L13-L33) | 항목 검사에서 발생한 오류에 파일 내 위치 추가 | 금액이 0인 세 번째 줄 |
+| [명령 진입점](budget_app/__main__.py#L12-L33) | 공통된 형식으로 출력하고 종료 상태를 반환 | `[오류]`, `[힌트]`와 종료 코드 1 |
+
+모든 명령에 `try/except`와 출력문을 반복하면 안내 형식을 바꿀 때마다 많은 곳을 수정해야 합니다. 여기서는 거래 처리 함수가 문제를 발견하고, 공통 처리 함수가 사용자에게 보여 줄 형식을 결정합니다. 반면 CSV의 어느 행이 잘못됐는지는 파일을 읽는 함수가 가장 잘 알기 때문에 행 번호는 그곳에서 덧붙입니다.
+
+**정상 출력과 오류 출력** — 조회 결과는 표준 출력(`stdout`), 오류와 힌트는 표준 오류(`stderr`)로 보냅니다. 사람은 안내 문구를 읽고, 다른 프로그램은 종료 코드로 성공과 실패를 구분할 수 있습니다. 검색 결과가 0건이면 정상적으로 검색을 마친 것이므로 0입니다. 존재하지 않는 ID로 수정하면 요청한 작업을 할 수 없어 1입니다.
+
+### 5.5 타입 힌트와 입출력 계약
+
+**`"15000"`과 `15000`은 화면에서 비슷해 보이지만 계산할 때는 다릅니다.**
+
+```python
+print("15000" + "30000")      # 1500030000
+print(15000 + 30000)          # 45000
+print(int("15000") + 30000)   # 45000
+```
+
+첫째 줄은 문자열을 이어 붙입니다. 둘째 줄은 정수를 더합니다. 셋째 줄은 입력받은 문자열을 정수로 바꾼 뒤 계산합니다. 금액을 합산하는 쪽에서는 변환이 끝난 값이라는 것을 알고 싶습니다.
+
+```python
+def positive(value: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,15}", value) or int(value) == 0:
+        raise BudgetError("0보다 큰 정수가 필요합니다.", "쉼표와 부호 없이 1~15자리 숫자를 입력하세요.")
+    return int(value)
+```
+
+[실제 함수](budget_app/models.py#L34-L38)의 `value: str`은 기대하는 입력, `-> int`는 성공했을 때 돌려주는 값입니다. 타입 힌트만 붙여서는 사용자가 입력한 `-500`을 막거나 `"500"`을 숫자로 바꿀 수 없습니다. 위 함수 안의 형식 검사와 `int(value)`가 그 일을 합니다.
+
+| 실제 코드의 타입 힌트 | 쉬운 말로 읽으면 | 호출하는 쪽에서 할 일 |
+|---|---|---|
+| `tags: tuple[str, ...]` | 문자열 태그가 0개 이상인 튜플 | 태그가 없으면 `()`로 다룹니다. |
+| `budget: int \| None` | 정수 예산이 있거나 미설정 상태 | `is not None`일 때만 사용률을 계산합니다. |
+| `by_category: dict[str, int]` | 분류 이름과 합계 금액의 쌍 | 카테고리명으로 합계를 찾거나 항목을 정렬합니다. |
+| `search(...) -> Iterator[Transaction]` | 거래를 차례로 꺼낼 수 있는 결과 | `for`나 `next`로 소비합니다. 첫 칸을 `[0]`으로 바로 가져올 수 없습니다. |
+| `summary(month: str) -> Summary` | 연월 하나를 받아 집계 객체 하나 반환 | `report.income`과 `report.expense`를 사용합니다. |
+| `Callable[[], None]` | 인자 없이 실행하고 별도 결과를 돌려주지 않는 함수 | 데코레이터 안에서 `command()`로 실행합니다. |
+
+#### 예산이 없는 달과 거래가 없는 달
+
+두 경우를 혼동하면 0으로 나누거나 ‘거래가 없다’는 사실을 놓칠 수 있습니다.
+
+- **예산 미설정** — 예산을 조회했을 때 `None`이므로 수입·지출·잔액은 표시하고 예산 사용률은 계산하지 않습니다.
+- **거래 없음** — 1장의 예제 장부에는 3월 거래가 없습니다. `summary`는 정상적으로 집계 객체를 만들고 아래와 같이 출력합니다.
+
+```sh
+python -m budget_app --data-dir demo summary --month 2026-03
+```
+
+```text
+[2026-03 월별 요약]
+데이터 없음
+총수입                0원
+총지출                0원
+잔액                  0원
+```
+
+예산만 있고 거래가 없는 달에는 ‘데이터 없음’과 함께 사용률 0.0%를 보여 줍니다. 이때도 설정된 예산 금액은 유지됩니다.
+
+## 6. 오류 재현과 트러블슈팅
+
+### 6.1 잘못된 CSV를 가져오면
+
+일괄 등록의 마지막 거래에서 오류가 생기면 앞의 정상 거래는 어떻게 될까요? 기존 장부에 일부만 추가된다면 사용자가 오류를 고치고 다시 시도할 때 앞부분이 중복될 수 있습니다.
+
+아래 내용을 저장소 최상위 폴더에 `bad.csv`라는 이름으로 UTF-8로 저장합니다. 헤더가 1행이고 3행의 금액 `0`이 의도한 오류입니다.
+
+```csv
+date,type,category,amount
+2026-01-21,expense,food,5000
+2026-01-22,expense,food,0
+```
+
+```sh
+python -m budget_app --data-dir demo import --from bad.csv
+```
+
+```text
+[오류] CSV 3행 오류. 0보다 큰 정수가 필요합니다.
+[힌트] 쉼표와 부호 없이 1~15자리 숫자를 입력하세요.
+```
+
+이 명령의 종료 코드는 `1`입니다. PowerShell이라면 명령 직후 `$LASTEXITCODE`, Bash라면 `echo $?`로 볼 수 있습니다. 이어서 앞의 정상 거래까지 들어갔는지 확인합니다.
+
+```sh
+python -m budget_app --data-dir demo search --from 2026-01-21 --to 2026-01-22
+```
+
+```text
+표시할 거래가 없습니다.
+```
+
+예제 장부에서 두 날짜를 검색한 결과는 0건이고 이 검색의 종료 코드는 `0`입니다. 가져오기 전후로 JSONL 다섯 파일의 SHA-256을 비교했을 때도 모두 같았습니다. 금액을 올바른 양의 정수로 수정하면 같은 파일을 처음부터 다시 가져올 수 있습니다.
+
+### 6.2 저장 도중에 실패하면
+
+기존 파일을 쓰기 모드로 직접 열면 열자마자 원래 내용이 비워집니다. 그다음 쓰기가 실패하면 아직 복사하지 못한 거래를 잃을 수 있습니다. 그래서 [atomic_writer](budget_app/storage.py#L41-L57)는 다음 순서로 파일을 바꿉니다.
+
+```text
+기존 장부는 그대로 둠
+  → 원본과 같은 폴더에 임시 파일 생성
+  → 새로 남길 거래를 한 줄씩 기록
+  → flush와 fsync로 버퍼의 기록을 반영하고 임시 파일 닫기
+  → os.replace로 완성된 파일을 원본 경로에 놓기
+```
+
+[파일 교체 실패 테스트](tests/test_safety.py#L48-L57)에서는 `os.replace`가 `PermissionError`를 내도록 설정한 뒤 수정과 삭제를 시도했습니다. 두 작업이 모두 실패하더라도 거래 파일의 바이트가 이전과 같고 남은 임시 파일이 없는지 검사합니다.
+
+**어디까지 보호할 수 있나**
+
+- **원자적 교체**는 파일 하나를 기준으로 합니다. 다음 번호를 먼저 기록하고 거래 파일을 교체하기 전에 중단되면 ID 사이에 빈 번호가 생길 수 있습니다. 파일 다섯 개가 한 번에 바뀐다고 보장하지 않습니다.
+- **잠금**은 두 실행이 같은 장부를 동시에 읽고 각자 저장해 한쪽 변경이 사라지는 일을 막습니다. [locked](budget_app/storage.py#L21-L39)는 Windows에서 `msvcrt`, Linux에서 `fcntl`을 사용합니다. 사용 중이면 뒤에 시작한 명령에 오류를 알립니다.
+- **백업**은 사용자가 잘못 지운 거래까지 되살릴 때 필요합니다. 파일 교체 자체가 성공한 정상 삭제는 프로그램이 자동으로 되돌리지 않습니다.
+
+### 6.3 자주 만나는 오류
+
+| 증상 | 원인 | 확인 및 해결 |
+|---|---|---|
+| `No module named budget_app` | 현재 위치에서 패키지를 찾지 못함 | `budget_app`과 `README.md`가 함께 보이는 폴더로 이동해 `python -m budget_app --help` 실행 |
+| 어제 추가한 거래가 보이지 않음 | 이번 명령에서 작업 폴더 또는 `--data-dir`이 달라짐 | 이전에 사용한 장부 경로를 확인하고 같은 경로로 `list` 실행 |
+| `올바른 날짜가 아닙니다.` | 예를 들어 평년인 2025년에 `2025-02-29` 입력 | 날짜 형식과 실제 달력 확인. `2024-02-29`는 유효 |
+| `해당 ID의 거래가 없습니다.` | 다른 장부의 ID를 입력했거나 이미 삭제함 | 같은 장부에서 `list` 또는 `search`로 ID 확인 |
+| `거래에서 사용 중입니다.` | `food`를 참조하는 거래가 남아 있음 | `search --category food`로 내역 확인 후 필요한 거래만 다른 분류로 수정 |
+| `시작일이 종료일보다 늦습니다.` | 예를 들어 2월 1일부터 1월 31일까지로 지정 | `--from`과 `--to` 순서 확인 |
+| `내보낼 기간을 확인하세요.` | 기간 누락, 날짜 한쪽만 지정, 월과 범위 혼용 | `--month` 하나 또는 `--from`과 `--to`를 함께 지정 |
+| `장부를 잠글 수 없습니다.` | 다른 창에서 같은 장부를 사용 중이거나 잠금할 수 없는 환경 | 입력 대기 중인 명령까지 확인하고 끝낸 다음 재실행 |
+| JSONL 행 번호와 함께 오류 | 해당 줄을 해석하거나 거래로 만들 수 없음 | 원본을 따로 보관하고 같은 시점의 ZIP 전체를 새 폴더에 복원 |
+
+**보충** — 장부가 비어 있을 때는 기본 카테고리가 만들어지지만 기존 내역에 문제가 있을 때는 원인을 먼저 확인합니다. 손상된 거래 파일을 빈 파일로 덮어쓰면 복구할 수 있는 정보까지 잃을 수 있습니다.
+
+## 7. 검증 결과와 Git 작업 기록
+
+### 7.1 자동 테스트
+
+저장소 최상위 폴더에서 실행합니다. 테스트는 임시 폴더를 이용하므로 실제 장부를 준비할 필요가 없습니다.
 
 ```sh
 python -m unittest discover -v
 ```
 
-[테스트](tests)는 임시 폴더에서 실제 명령을 실행해 저장과 재실행, 조회 순서, CSV 왕복, 월별 계산, 파일 교체 실패, 동시 실행, 백업 복원, 반복 거래 등을 확인합니다. GitHub Actions에서도 Windows와 Linux에 각각 Python 3.10과 3.14를 사용해 같은 검사를 실행합니다.
+| 검사 파일 | 건수 | 확인한 내용 |
+|---|---:|---|
+| [test_cli.py](tests/test_cli.py) | 7 | 명령마다 새 프로세스로 실행, 같은 날짜의 정렬, 복합 검색, 수정·삭제, 카테고리 보호, 월별 예산, CSV 왕복과 잘못된 행 거절 |
+| [test_display.py](tests/test_display.py) | 4 | 첫 거래 즉시 출력, 한글 폭과 긴 값, 제어 문자, 초과 경계와 빈 달 |
+| [test_safety.py](tests/test_safety.py) | 9 | ID 재사용과 중복 방지, 교체 실패와 손상 파일, ZIP 복원, 윤년, 묶음 병합, 동시 실행, 명령별 도움말 |
+| **합계** | **20** | **20개 통과** |
+
+Windows에서 Python 3.10, 3.11, 3.14로 검사했습니다. [GitHub Actions 설정](.github/workflows/test.yml)은 Windows와 Ubuntu에서 각각 Python 3.10과 3.14로 실행합니다. [최초 4개 환경의 검사 결과](https://github.com/timmy51840/Codyssey_2-1/actions/runs/49143868086)와 [최근 실행 목록](https://github.com/timmy51840/Codyssey_2-1/actions)을 비교할 수 있습니다.
+
+### 7.2 대용량 입력과 처리 비용
+
+추가 실험으로 거래일이 섞인 25,000건을 만들었습니다. 금액을 순서대로 1원부터 25,000원까지 넣었으므로 합계는 `25,000 × 25,001 ÷ 2 = 312,512,500원`입니다. 모든 거래를 가져오고 2026년 전체를 CSV로 내보낸 다음 건수, 금액 합계, 날짜 내림차순을 확인했습니다.
+
+| 확인 항목 | 기대값 | 실제 결과 |
+|---|---:|---:|
+| 가져온 거래 | 25,000건 | 25,000건 |
+| 다시 내보낸 거래 | 25,000건 | 25,000건 |
+| 금액 합계 | 312,512,500원 | 312,512,500원 |
+| 뒤에 더 최근 날짜가 등장한 횟수 | 0회 | 0회 |
+
+<details>
+<summary>보충 실습 · 임시 폴더에서 25,000건을 직접 검산하는 Python 코드</summary>
+
+저장소 최상위 폴더에서 파이썬 파일로 실행합니다. 임시 장부를 쓰므로 `data` 폴더에는 아무 거래도 추가하지 않습니다.
+
+```python
+import csv
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from budget_app.service import BudgetService
+from budget_app.storage import Repository
+
+with TemporaryDirectory() as folder:
+    root = Path(folder)
+    source = root / "many.csv"
+    target = root / "year.csv"
+    with source.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["date", "type", "category", "amount", "memo", "tags"])
+        for i in range(25000):
+            date = f"2026-{i * 7 % 12 + 1:02d}-{i * 5 % 28 + 1:02d}"
+            writer.writerow([date, "expense", "food", i + 1, f"거래{i}", f"t{i % 3}"])
+
+    service = BudgetService(Repository(root))
+    imported = service.import_file(source)
+    exported = service.export_file(target, "", "2026-01-01", "2026-12-31")
+    count = total = 0
+    previous = "2027-01-01"
+    with target.open(newline="", encoding="utf-8") as stream:
+        for row in csv.DictReader(stream):
+            assert row["date"] <= previous
+            previous = row["date"]
+            count += 1
+            total += int(row["amount"])
+
+    assert imported == exported == count == 25000
+    assert total == 25000 * 25001 // 2
+    print(count, total)
+```
+
+두 숫자 `25000 312512500`이 출력됩니다. 날짜 형식을 연·월·일 순서로 고정하고 월·일을 두 자리로 맞췄기 때문에 문자열 비교 순서와 시간 순서가 같습니다.
+
+</details>
+
+**거래 수가 두 배가 되면 어느 명령이 더 오래 걸릴까요?** 거래가 N건이고 최근 K건을 요청한다고 가정합니다. 아래는 설정 파일을 여는 비용을 제외하고 거래 파일에서 처리할 레코드 수를 기준으로 설명한 것입니다.
+
+| 명령 | 처리량 | 이유 |
+|---|---|---|
+| `list --limit K` | 최대 `min(N, K)`건 | 이미 정렬된 거래를 앞에서부터 필요한 만큼만 읽습니다. |
+| `search` | 전체를 확인할 때 `O(N)` | 한 건씩 검사하고 조건에 맞는 것만 출력합니다. |
+| `summary` | 거래 순회 `O(N)`, 지출 분류가 C개면 순위 정렬 `O(C log C)` | 거래 전체 대신 카테고리별 누적액을 보관합니다. |
+| `add`, `update`, `delete` | 거래 파일 크기에 비례하는 `O(N)` 작업 | 번호 또는 대상 ID를 확인하고 새 파일을 작성합니다. |
+
+`O(N)`은 입력 건수가 늘어날수록 살펴보는 거래 수도 그에 비례한다는 뜻입니다. 제너레이터를 사용해도 전체 집계에는 모든 거래를 읽는 시간이 듭니다. 이 실험은 건수와 값이 맞는지 확인한 것이며, 특정 속도나 최대 처리 용량을 보장하지 않습니다.
+
+### 7.3 Git 작업 기록
+
+소스 코드, 검증 코드, 재현 자료를 각각 커밋했습니다. 거래 기록은 개인 장부에 두고 구현 변경은 Git에 남깁니다.
+
+| 커밋 | 기록한 내용 |
+|---|---|
+| [d686bdb](https://github.com/timmy51840/Codyssey_2-1/commit/d686bdb) | CLI, JSONL 저장소, 검색과 요약, 반복 거래와 백업 |
+| [043e94d](https://github.com/timmy51840/Codyssey_2-1/commit/043e94d) | 임시 장부 테스트, Windows·Linux 자동 검사 |
+| [4fd4061](https://github.com/timmy51840/Codyssey_2-1/commit/4fd4061) | 예제 CSV와 실행·복원 방법 |
+
+```sh
+git log --oneline -5
+git show --stat d686bdb
+git diff --stat d686bdb 4fd4061
+```
+
+첫 명령으로 최근 이력을 보고, 둘째 명령으로 구현 커밋에 어떤 파일이 있었는지 확인합니다. 마지막 명령은 구현 직후부터 실습 자료를 추가한 시점까지 어떤 파일이 달라졌는지 보여 줍니다. Git에서 예전 코드를 꺼내는 작업과 ZIP에서 개인 장부를 복원하는 작업은 대상이 다릅니다.
+
+## 8. 직접 설명해 보기
+
+각 질문에 먼저 자기 말로 답하고 항목을 펼칩니다. 실제 거래 한 건이나 실패 사례를 함께 설명하면 용어가 코드에서 어떤 역할을 하는지 드러납니다.
+
+<details>
+<summary>1~5. 거래와 저장 방식</summary>
+
+1. **프로그램이 종료돼도 거래가 남는 이유는 무엇인가요?** 메모리의 거래 객체를 JSON 한 줄로 바꿔 파일에 씁니다. 다음 실행에서 그 줄을 읽어 거래 객체를 새로 만듭니다.
+2. **왜 목록의 줄 번호로 수정하지 않나요?** 날짜가 바뀌면 같은 거래의 위치도 바뀝니다. 고유 ID로 찾으면 위치가 달라져도 같은 거래를 지정할 수 있습니다.
+3. **지출은 왜 양수로 입력하나요?** 거래의 방향은 `type`으로 구분합니다. 지출을 양수로 합산한 뒤 수입에서 그 합계를 한 번 뺍니다.
+4. **CSV와 백업 ZIP은 무엇이 다른가요?** CSV는 선택한 기간의 거래를 교환하며 가져올 때 새 ID를 받습니다. ZIP에는 원래 ID, 예산, 카테고리와 반복 규칙까지 들어 있습니다.
+5. **거래에서 쓰는 카테고리를 왜 지우지 못하나요?** 기존 거래가 가리키는 이름이 등록 목록에서 사라지면 검색과 이후 수정에서 일관성을 지킬 수 없기 때문입니다.
+
+</details>
+
+<details>
+<summary>6~10. 모듈, 제너레이터, 데코레이터, 타입 힌트</summary>
+
+6. **한 건을 추가할 때 각 계층은 무엇을 하나요?** CLI가 입력을 받고, 서비스가 등록된 분류인지 확인합니다. 모델이 거래 값의 형식을 검사하고 저장소가 올바른 데이터를 파일에 씁니다.
+7. **yield와 return은 어떻게 다른가요?** `yield`는 한 건을 내보내고 다음 요청을 기다립니다. 다음에는 멈춘 자리에서 이어갑니다. 일반 함수의 `return`은 그 호출을 끝냅니다.
+8. **제너레이터를 쓰면 검색도 처음 몇 줄만 읽나요?** 필요한 개수가 정해진 최신 목록은 일찍 끝낼 수 있습니다. 모든 일치 항목을 찾아야 하는 검색은 마지막 줄도 확인합니다.
+9. **데코레이터를 쓴 이유는 무엇인가요?** 각 기능은 문제를 발견한 곳에서 원인을 알립니다. 공통 함수는 그 예외를 받아 같은 형식의 안내와 종료 코드를 제공합니다.
+10. **타입 힌트만으로 잘못된 금액을 막을 수 있나요?** `int`에는 음수도 포함됩니다. 문자열을 정수로 변환하는 코드와 실제로 양수인지 확인하는 검사가 따로 필요합니다.
+
+</details>
+
+<details>
+<summary>11~15. 예산, 오류, 복구</summary>
+
+11. **잔액이 충분한데 왜 초과 경고가 나오나요?** 잔액은 수입과 지출의 차이고, 경고는 지출과 예산을 비교한 결과입니다. 예산 20만 원에 21만 5천 원을 쓰면 잔액과 관계없이 1만 5천 원 초과입니다.
+12. **정상 거래 다음에 금액이 0인 CSV 행이 들어오면 어떻게 되나요?** 잘못된 행 번호와 힌트를 출력하고 가져오기 전체를 취소합니다. 먼저 읽은 행도 장부에 남지 않습니다.
+13. **임시 파일이 있는데도 왜 백업이 필요한가요?** 임시 파일은 저장 과정이 실패할 때 원본을 지킵니다. 정상적으로 삭제한 뒤 이전 상태로 돌아가려면 삭제 전에 만든 백업이 필요합니다.
+14. **같은 달의 반복 거래를 두 번 실행하면 어떻게 되나요?** 규칙 ID와 대상 월이 같은 거래가 남아 있으면 다시 만들지 않습니다. 첫 실행 1건, 다음 실행 0건이 그 예입니다.
+15. **모든 파일을 한꺼번에 복원하는 이유는 무엇인가요?** 저장된 거래와 카테고리, 반복 규칙, 예산, 발급 번호를 같은 시점으로 맞추기 위해서입니다. 복원 후 별도 폴더에서 거래와 월별 합계를 확인합니다.
+
+</details>
+
+[목차로 돌아가기](#목차)
